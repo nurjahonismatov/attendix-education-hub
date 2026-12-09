@@ -1,4 +1,6 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { supabase } from '@/integrations/supabase/client';
+import {useAuth} from '@/hooks/use-auth';
 
 export type Lang = "uz" | "ru" | "en";
 const dict = {
@@ -38,13 +40,15 @@ const Ctx = createContext<{ lang: Lang; setLang: (l: Lang) => void; t: (k: Key) 
 });
 
 export function I18nProvider({ children }: { children: ReactNode }) {
+  const {user}=useAuth();
   const [lang, setLangState] = useState<Lang>("uz");
   useEffect(() => {
     const s = localStorage.getItem("lang");
     if (s === "uz" || s === "ru" || s === "en") setLangState(s);
     if (localStorage.getItem("theme") === "dark") document.documentElement.classList.add("dark");
   }, []);
-  const setLang = (l: Lang) => { localStorage.setItem("lang", l); setLangState(l); };
+  useEffect(()=>{if(!user)return;let alive=true;void supabase.from('profiles').select('language,theme').eq('id',user.id).maybeSingle().then(r=>{if(!alive||!r.data)return;const l=r.data.language;if(l==='uz'||l==='ru'||l==='en'){setLangState(l);localStorage.setItem('lang',l);document.documentElement.lang=l;}document.documentElement.classList.toggle('dark',r.data.theme==='dark');localStorage.setItem('theme',r.data.theme);});return()=>{alive=false;};},[user?.id]);
+  const setLang = (l: Lang) => { localStorage.setItem("lang", l); setLangState(l);document.documentElement.lang=l;if(user)void supabase.from('profiles').update({language:l}).eq('id',user.id); };
   return <Ctx.Provider value={{ lang, setLang, t: (k) => dict[k][lang] }}>{children}</Ctx.Provider>;
 }
 export const useI18n = () => useContext(Ctx);
@@ -52,4 +56,5 @@ export const useI18n = () => useContext(Ctx);
 export function toggleTheme() {
   const dark = document.documentElement.classList.toggle("dark");
   localStorage.setItem("theme", dark ? "dark" : "light");
+  void supabase.auth.getUser().then(({data})=>{if(data.user)void supabase.from('profiles').update({theme:dark?'dark':'light'}).eq('id',data.user.id);});
 }

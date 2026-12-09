@@ -9,6 +9,8 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { exportExcel, exportPdf } from "@/lib/reports";
 import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { useServerFn } from '@tanstack/react-start';
+import { dispatchSms } from '@/lib/sms.functions';
 
 export const statusColor: Record<AttStatus, string> = {
   present: "bg-status-present text-primary-foreground", absent: "bg-destructive text-destructive-foreground", late: "bg-status-late text-foreground",
@@ -16,9 +18,9 @@ export const statusColor: Record<AttStatus, string> = {
 };
 
 export function useInstData(instId: string) {
-  const groups = useQuery({ queryKey: ["groups", instId], queryFn: async () => (await supabase.from("groups").select("*").eq("institution_id", instId).order("name")).data ?? [] });
-  const subjects = useQuery({ queryKey: ["subjects", instId], queryFn: async () => (await supabase.from("subjects").select("*").eq("institution_id", instId).order("name")).data ?? [] });
-  const students = useQuery({ queryKey: ["students", instId], queryFn: async () => (await supabase.from("students").select("*").eq("institution_id", instId).order("full_name")).data ?? [] });
+  const groups = useQuery({ queryKey: ["groups", instId], queryFn: async () => { const r=await supabase.from("groups").select("*").eq("institution_id", instId).order("name"); if(r.error) throw r.error; return r.data; } });
+  const subjects = useQuery({ queryKey: ["subjects", instId], queryFn: async () => {const r=await supabase.from("subjects").select("*").eq("institution_id", instId).order("name");if(r.error)throw r.error;return r.data;} });
+  const students = useQuery({ queryKey: ["students", instId], queryFn: async () => {const r=await supabase.from("students").select("*").eq("institution_id", instId).order("full_name");if(r.error)throw r.error;return r.data;} });
   return { groups: groups.data ?? [], subjects: subjects.data ?? [], students: students.data ?? [] };
 }
 
@@ -32,6 +34,7 @@ export function Card({ title, children, action }: { title: string; children: Rea
 }
 
 export function AttendanceMarker({ instId }: { instId: string }) {
+  const dispatch = useServerFn(dispatchSms);
   const { t } = useI18n();
   const qc = useQueryClient();
   const { groups, subjects, students } = useInstData(instId);
@@ -51,6 +54,7 @@ export function AttendanceMarker({ instId }: { instId: string }) {
     toast.success('Davomat saqlandi');
     setMarks({});
     void qc.invalidateQueries();
+    try { const result=await dispatch({data:{institutionId:instId}}); if(result.demo)toast.info(`SMS DEMO: ${result.demo}`); if(result.failed)toast.error('SMS yuborilmadi — jurnalni tekshiring'); } catch { toast.error('Davomat saqlandi; SMS jurnaldagi navbatda qoldi'); }
   }
 
   return (
@@ -58,7 +62,7 @@ export function AttendanceMarker({ instId }: { instId: string }) {
       <div className="grid gap-3 sm:grid-cols-3">
         <Select value={groupId} onValueChange={setGroupId}><SelectTrigger><SelectValue placeholder={t("groups")} /></SelectTrigger><SelectContent>{groups.map((g) => <SelectItem key={g.id} value={g.id}>{g.name}</SelectItem>)}</SelectContent></Select>
         <Select value={subjectId} onValueChange={setSubjectId}><SelectTrigger><SelectValue placeholder={t("subjects")} /></SelectTrigger><SelectContent>{subjects.map((g) => <SelectItem key={g.id} value={g.id}>{g.name}</SelectItem>)}</SelectContent></Select>
-        <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+        <Input aria-label="Davomat sanasi" type="date" max={new Date().toISOString().slice(0,10)} value={date} onChange={(e) => setDate(e.target.value)} />
       </div>
       {groupId && (
         <div className="mt-4 divide-y rounded-lg border">
@@ -94,7 +98,7 @@ export function StatsPanel({ instId, studentIds }: { instId: string; studentIds?
     queryFn: async () => {
       let q = supabase.from("attendance").select("status, student_id, lessons!inner(lesson_date, subject_id, completed)").eq("institution_id", instId).gte("lessons.lesson_date", from).lte("lessons.lesson_date", new Date().toISOString().slice(0,10)).eq("lessons.completed",true);
       if (studentIds) q = q.in("student_id", studentIds);
-      return (await q).data ?? [];
+      const result=await q;if(result.error)throw result.error;return result.data;
     },
   });
   const rows = att.data ?? [];

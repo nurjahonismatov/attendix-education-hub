@@ -28,3 +28,10 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Attendix architecture
+- Keep TanStack Start target versions and generated Cloud integration files; imported source must adapt to this runtime.
+- Store all school records in Cloud with institution and role-scoped RLS; security-definer mutations validate every related institution.
+- Use authenticated server functions for SMS and AI; load privileged clients inside authorized handlers to prevent client exposure.
+- Queue absence notifications transactionally, claim before delivery, and never replay ambiguous provider outcomes to prevent duplicates.
+- Keep role workspaces in the managed authenticated route; shared record editors and history modules perform real mutations under RLS.

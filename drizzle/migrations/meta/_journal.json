@@ -22,6 +22,20 @@
       "when": 1796812969055,
       "tag": "0002_attendix_security_and_demo",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796813123644,
+      "tag": "0003_attendix_integrity_and_reports",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796813369417,
+      "tag": "0004_attendix_reference_validation_fix",
+      "breakpoints": true
     }
   ]
 }

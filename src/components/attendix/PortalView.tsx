@@ -1,3 +1,5 @@
+import {PortalHomework} from "./PortalHomework";
+import {AttendanceHistory} from "./AttendanceHistory";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -11,11 +13,11 @@ export function PortalView({ instId, role }: { instId: string; role: string }) {
   const { t } = useI18n();
   const qc = useQueryClient();
   const [code, setCode] = useState(""); const [phone, setPhone] = useState("");
-  const kids = useQuery({ queryKey: ["students", instId], queryFn: async () => (await supabase.from("students").select("*").eq("institution_id", instId)).data ?? [] });
+  const kids = useQuery({ queryKey: ["students", instId], queryFn: async () => { const r=await supabase.from("students").select("*").eq("institution_id", instId); if(r.error)throw r.error; return r.data; } });
   const ids = (kids.data ?? []).map((k) => k.id);
-  const history = useQuery({ queryKey: ["history", ids.join(",")], enabled: ids.length > 0, queryFn: async () => (await supabase.from("attendance").select("id, status, student_id, lessons(lesson_date, subjects(name))").in("student_id", ids).order("marked_at", { ascending: false }).limit(60)).data ?? [] });
-  const grades = useQuery({ queryKey: ["grades", ids.join(",")], enabled: ids.length > 0, queryFn: async () => (await supabase.from("grades").select("*, subjects(name)").in("student_id", ids).order("grade_date", { ascending: false })).data ?? [] });
-  const pays = useQuery({ queryKey: ["payments", ids.join(",")], enabled: ids.length > 0, queryFn: async () => (await supabase.from("payments").select("*").in("student_id", ids)).data ?? [] });
+  const history = useQuery({ queryKey: ["history", ids.join(",")], enabled: ids.length > 0, queryFn: async () => { const r=await supabase.from("attendance").select("id, status, student_id, lessons(lesson_date, subjects(name))").in("student_id", ids).order("marked_at", { ascending: false }).limit(60); if(r.error)throw r.error; return r.data; } });
+  const grades = useQuery({ queryKey: ["grades", ids.join(",")], enabled: ids.length > 0, queryFn: async () => { const r=await supabase.from("grades").select("*, subjects(name)").in("student_id", ids).order("grade_date", { ascending: false }); if(r.error)throw r.error; return r.data; } });
+  const pays = useQuery({ queryKey: ["payments", ids.join(",")], enabled: ids.length > 0, queryFn: async () => { const r=await supabase.from("payments").select("*").in("student_id", ids); if(r.error)throw r.error; return r.data; } });
 
   async function link(): Promise<void> {
     const { error } = await supabase.rpc("link_student", { _code: code, _phone: phone });
@@ -33,7 +35,7 @@ export function PortalView({ instId, role }: { instId: string; role: string }) {
         </div>
       </Card>
       {ids.length > 0 && <>
-        <StatsPanel instId={instId} studentIds={ids} />
+        <StatsPanel instId={instId} studentIds={ids} /><AttendanceHistory instId={instId}/><PortalHomework instId={instId} student={role==='student'}/>
         <div className="grid gap-6 md:grid-cols-2">
           <Card title="Davomat tarixi"><ul className="space-y-1 text-sm">{(history.data ?? []).map((h) => <li key={h.id} className="flex items-center justify-between border-t py-2"><span>{h.lessons?.lesson_date} · {h.lessons?.subjects?.name ?? "—"}</span><span className={`rounded px-2 py-0.5 text-xs ${statusColor[h.status]}`}>{t(h.status)}</span></li>)}</ul></Card>
           <Card title={t("grades")}><ul className="space-y-1 text-sm">{(grades.data ?? []).map((g) => <li key={g.id} className="border-t py-2"><b>{g.value}</b> · {g.subjects?.name ?? "—"} · {g.grade_date} {g.note && `— ${g.note}`}</li>)}</ul></Card>

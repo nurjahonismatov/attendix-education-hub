@@ -936,6 +936,14 @@ export type Database = {
         Returns: Database["public"]["Enums"]["member_role"]
       }
       qr_check_in: { Args: { _token: string }; Returns: string }
+      school_summary: { Args: { _inst: string }; Returns: Json }
+      update_attendance: {
+        Args: {
+          _id: string
+          _status: Database["public"]["Enums"]["att_status"]
+        }
+        Returns: undefined
+      }
     }
     Enums: {
       att_status: "present" | "absent" | "late" | "excused" | "left_early"

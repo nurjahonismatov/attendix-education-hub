@@ -127,6 +127,14 @@ function RootComponent() {
   const router = useRouter();
   const [user,setUser] = useState<User | null>(null);
   const [loading,setLoading] = useState(true);
+  useEffect(()=>{
+    return queryClient.getQueryCache().subscribe(event=>{
+      if(event.type==='updated'&&event.action.type==='error'){
+        const error=event.query.state.error;
+        import('sonner').then(({toast})=>toast.error(error instanceof Error?error.message:'Ma’lumotni olishda xato'));
+      }
+    });
+  },[queryClient]);
   useEffect(() => {
     const {data} = supabase.auth.onAuthStateChange((event,session) => {
       setUser(session?.user ?? null);setLoading(false);
