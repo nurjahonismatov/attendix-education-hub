@@ -1,0 +1,2 @@
+export function conflicts(a:{weekday:number;start_time:string;end_time:string;group_id:string;teacher_member_id:string;room:string},b:typeof a) { return a.weekday===b.weekday&&a.start_time<b.end_time&&b.start_time<a.end_time&&(a.group_id===b.group_id||a.teacher_member_id===b.teacher_member_id||(a.room!==''&&a.room===b.room)); }
+export function smsCanSend(row:{status:string;attempts:number}) {return ['queued','failed'].includes(row.status)&&row.attempts<3;}

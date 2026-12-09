@@ -1,0 +1,102 @@
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
+import { useI18n } from "@/lib/i18n";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { SchoolTools } from "./SchoolTools";
+import { QrAttendance } from "./QrAttendance";
+import { SmsSettings } from "./SmsSettings";
+import { AttendanceMarker, Card, GradeEntry, StatsPanel, useInstData } from "./shared";
+
+export function DirectorView({ instId, instName, joinCode }: { instId: string; instName: string; joinCode: string }) {
+  const { t } = useI18n();
+  const qc = useQueryClient();
+  const { groups, subjects, students } = useInstData(instId);
+  const [sName, setSName] = useState(""); const [sPhone, setSPhone] = useState(""); const [sGroup, setSGroup] = useState("");
+  const [parentStudent,setParentStudent] = useState(""); const [parentUser,setParentUser] = useState("");
+  const [gName, setGName] = useState(""); const [subName, setSubName] = useState("");
+  const [pStudent, setPStudent] = useState(""); const [pMonth, setPMonth] = useState(""); const [pAmount, setPAmount] = useState("");
+  const inv = () => qc.invalidateQueries();
+  const members = useQuery({ queryKey: ["members", instId], queryFn: async () => (await supabase.from("members").select("*").eq("institution_id", instId)).data ?? [] });
+  const sms = useQuery({ queryKey: ["sms", instId], queryFn: async () => (await supabase.from("sms_logs").select("*").eq("institution_id", instId).order("created_at", { ascending: false }).limit(100)).data ?? [] });
+  const audit = useQuery({ queryKey: ["audit", instId], queryFn: async () => (await supabase.from("audit_logs").select("*").eq("institution_id", instId).order("created_at", { ascending: false }).limit(100)).data ?? [] });
+  const payments = useQuery({ queryKey: ["payments", instId], queryFn: async () => (await supabase.from("payments").select("*").eq("institution_id", instId).order("created_at", { ascending: false })).data ?? [] });
+
+  async function run(p: PromiseLike<{ error: { message: string } | null }>, ok: string): Promise<void> {
+    const { error } = await p;
+    if (error) return void toast.error(error.message);
+    toast.success(ok); await inv();
+  }
+  const name = (id: string | null) => students.find((s) => s.id === id)?.full_name ?? "—";
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="truncate text-2xl font-bold">{instName}</h1>
+        <div className="rounded-lg bg-accent px-3 py-2 text-sm text-accent-foreground">Qo‘shilish kodi: <b>{joinCode}</b></div>
+      </div>
+      <Tabs defaultValue="stats">
+        <TabsList className="flex h-auto flex-wrap">
+          {(["stats", "attendance", "students", "groups", "finance", "members", "sms", "audit"] as const).map((k) => <TabsTrigger key={k} value={k}>{t(k)}</TabsTrigger>)}
+          <TabsTrigger value="tools">Jadval va vazifalar</TabsTrigger>
+        </TabsList>
+        <TabsContent value="stats"><StatsPanel instId={instId} /></TabsContent>
+        <TabsContent value="attendance" className="space-y-6"><AttendanceMarker instId={instId} /><QrAttendance instId={instId}/><GradeEntry instId={instId} /></TabsContent>
+        <TabsContent value="tools"><SchoolTools instId={instId}/></TabsContent>
+        <TabsContent value="students">
+          <Card title={t("students")}>
+            <div className="grid gap-2 sm:grid-cols-4">
+              <Input placeholder={t("name")} value={sName} onChange={(e) => setSName(e.target.value)} />
+              <Input placeholder="Ota-ona telefoni" value={sPhone} onChange={(e) => setSPhone(e.target.value)} />
+              <Select value={sGroup} onValueChange={setSGroup}><SelectTrigger><SelectValue placeholder={t("groups")} /></SelectTrigger><SelectContent>{groups.map((g) => <SelectItem key={g.id} value={g.id}>{g.name}</SelectItem>)}</SelectContent></Select>
+              <Button disabled={!sName} onClick={() => run(supabase.from("students").insert({ institution_id: instId, full_name: sName, parent_phone: sPhone || null, group_id: sGroup || null }), "Qo‘shildi").then(() => { setSName(""); setSPhone(""); })}>{t("add")}</Button>
+            </div>
+            <table className="mt-4 w-full text-sm"><thead className="text-left text-muted-foreground"><tr><th className="py-2">{t("name")}</th><th>Guruh</th><th>Telefon</th><th>Kod</th><th /></tr></thead>
+              <tbody>{students.map((s) => <tr key={s.id} className="border-t"><td className="py-2">{s.full_name}</td><td>{groups.find((g) => g.id === s.group_id)?.name ?? "—"}</td><td>{s.parent_phone ?? "—"}</td><td className="font-mono">{s.student_code}</td><td><Button size="sm" variant="ghost" onClick={() => run(supabase.from("students").delete().eq("id", s.id), "O‘chirildi")}>✕</Button></td></tr>)}</tbody></table>
+            <div className="mt-5 grid gap-2 sm:grid-cols-3"><Select value={parentStudent} onValueChange={setParentStudent}><SelectTrigger><SelectValue placeholder="Farzand"/></SelectTrigger><SelectContent>{students.map(s=><SelectItem key={s.id} value={s.id}>{s.full_name}</SelectItem>)}</SelectContent></Select><Select value={parentUser} onValueChange={setParentUser}><SelectTrigger><SelectValue placeholder="Ota-ona"/></SelectTrigger><SelectContent>{members.data?.filter(m=>m.role==='parent'&&m.approved).map(m=><SelectItem key={m.id} value={m.user_id}>{m.full_name}</SelectItem>)}</SelectContent></Select><Button disabled={!parentStudent||!parentUser} onClick={()=>run(supabase.rpc('director_link_parent',{_student:parentStudent,_parent:parentUser}),'Ota-ona tasdiqlandi')}>Telefonni tekshirdim — bog‘lash</Button></div>
+          </Card>
+        </TabsContent>
+        <TabsContent value="groups" className="grid gap-6 md:grid-cols-2">
+          <Card title={t("groups")}>
+            <div className="flex gap-2"><Input value={gName} onChange={(e) => setGName(e.target.value)} /><Button disabled={!gName} onClick={() => run(supabase.from("groups").insert({ institution_id: instId, name: gName }), "OK").then(() => setGName(""))}>{t("add")}</Button></div>
+            <ul className="mt-3 space-y-1 text-sm">{groups.map((g) => <li key={g.id} className="rounded bg-muted px-3 py-2">{g.name} · {students.filter((s) => s.group_id === g.id).length}</li>)}</ul>
+          </Card>
+          <Card title={t("subjects")}>
+            <div className="flex gap-2"><Input value={subName} onChange={(e) => setSubName(e.target.value)} /><Button disabled={!subName} onClick={() => run(supabase.from("subjects").insert({ institution_id: instId, name: subName }), "OK").then(() => setSubName(""))}>{t("add")}</Button></div>
+            <ul className="mt-3 space-y-1 text-sm">{subjects.map((g) => <li key={g.id} className="rounded bg-muted px-3 py-2">{g.name}</li>)}</ul>
+          </Card>
+        </TabsContent>
+        <TabsContent value="finance">
+          <Card title={t("finance")}>
+            <div className="grid gap-2 sm:grid-cols-4">
+              <Select value={pStudent} onValueChange={setPStudent}><SelectTrigger><SelectValue placeholder={t("students")} /></SelectTrigger><SelectContent>{students.map((s) => <SelectItem key={s.id} value={s.id}>{s.full_name}</SelectItem>)}</SelectContent></Select>
+              <Input type="month" value={pMonth} onChange={(e) => setPMonth(e.target.value)} />
+              <Input type="number" placeholder="Summa" value={pAmount} onChange={(e) => setPAmount(e.target.value)} />
+              <Button disabled={!pStudent || !pMonth} onClick={() => run(supabase.from("payments").insert({ institution_id: instId, student_id: pStudent, month: pMonth, amount: Number(pAmount) || 0 }), "OK")}>{t("add")}</Button>
+            </div>
+            <table className="mt-4 w-full text-sm"><tbody>{(payments.data ?? []).map((p) => <tr key={p.id} className="border-t"><td className="py-2">{name(p.student_id)}</td><td>{p.month}</td><td>{Number(p.amount).toLocaleString()}</td><td><Button size="sm" variant={p.paid ? "default" : "outline"} onClick={() => run(supabase.from("payments").update({ paid: !p.paid }).eq("id", p.id), "OK")}>{p.paid ? "To‘langan" : "Qarzdor"}</Button></td></tr>)}</tbody></table>
+          </Card>
+        </TabsContent>
+        <TabsContent value="members">
+          <Card title={t("members")}>
+            <table className="w-full text-sm"><tbody>{(members.data ?? []).map((m) => <tr key={m.id} className="border-t"><td className="py-2">{m.full_name}</td><td>{m.role}</td><td>{!m.approved&&<Button size="sm" onClick={()=>run(supabase.from("members").update({approved:true}).eq("id",m.id),"Tasdiqlandi")}>Tasdiqlash</Button>}</td><td>{m.phone ?? ""}</td><td>{m.role !== "director" && <Button size="sm" variant="ghost" onClick={() => run(supabase.from("members").delete().eq("id", m.id), "O‘chirildi")}>✕</Button>}</td></tr>)}</tbody></table>
+          </Card>
+        </TabsContent>
+        <TabsContent value="sms">
+          <SmsSettings instId={instId}/><Card title="SMS jurnali">
+            <table className="w-full text-sm"><tbody>{(sms.data ?? []).map((m) => <tr key={m.id} className="border-t align-top"><td className="py-2 pr-2">{new Date(m.created_at).toLocaleString()}</td><td className="pr-2">{m.phone ?? "—"}</td><td className="pr-2">{m.message}</td><td><span className="rounded bg-muted px-2 py-0.5 text-xs">{m.status}</span></td></tr>)}</tbody></table>
+          </Card>
+        </TabsContent>
+        <TabsContent value="audit">
+          <Card title={t("audit")}>
+            <ul className="space-y-1 text-sm">{(audit.data ?? []).map((a) => <li key={a.id} className="border-t py-2">{new Date(a.created_at).toLocaleString()} — <b>{a.action}</b></li>)}</ul>
+          </Card>
+        </TabsContent>
+      </Tabs>
+    </div>
+  );
+}

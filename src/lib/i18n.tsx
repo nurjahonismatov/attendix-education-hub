@@ -1,0 +1,55 @@
+import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+
+export type Lang = "uz" | "ru" | "en";
+const dict = {
+  tagline: { uz: "Bitta platforma. To‘liq ta’lim nazorati.", ru: "Одна платформа. Полный контроль обучения.", en: "One Platform. Complete Education Control." },
+  signIn: { uz: "Kirish", ru: "Войти", en: "Sign in" },
+  signUp: { uz: "Ro‘yxatdan o‘tish", ru: "Регистрация", en: "Sign up" },
+  signOut: { uz: "Chiqish", ru: "Выйти", en: "Sign out" },
+  email: { uz: "Email", ru: "Email", en: "Email" },
+  password: { uz: "Parol", ru: "Пароль", en: "Password" },
+  dashboard: { uz: "Boshqaruv", ru: "Панель", en: "Dashboard" },
+  students: { uz: "O‘quvchilar", ru: "Ученики", en: "Students" },
+  groups: { uz: "Guruhlar", ru: "Группы", en: "Groups" },
+  subjects: { uz: "Fanlar", ru: "Предметы", en: "Subjects" },
+  members: { uz: "Xodimlar", ru: "Сотрудники", en: "Members" },
+  attendance: { uz: "Davomat", ru: "Посещаемость", en: "Attendance" },
+  stats: { uz: "Statistika", ru: "Статистика", en: "Statistics" },
+  finance: { uz: "Moliya", ru: "Финансы", en: "Finance" },
+  grades: { uz: "Baholar", ru: "Оценки", en: "Grades" },
+  sms: { uz: "SMS", ru: "SMS", en: "SMS" },
+  audit: { uz: "Audit", ru: "Аудит", en: "Audit" },
+  settings: { uz: "Sozlamalar", ru: "Настройки", en: "Settings" },
+  add: { uz: "Qo‘shish", ru: "Добавить", en: "Add" },
+  save: { uz: "Saqlash", ru: "Сохранить", en: "Save" },
+  name: { uz: "Ism", ru: "Имя", en: "Name" },
+  present: { uz: "Keldi", ru: "Присутствует", en: "Present" },
+  absent: { uz: "Kelmadi", ru: "Отсутствует", en: "Absent" },
+  late: { uz: "Kechikdi", ru: "Опоздал", en: "Late" },
+  excused: { uz: "Sababli", ru: "Уважительно", en: "Excused" },
+  left_early: { uz: "Erta ketdi", ru: "Ушёл раньше", en: "Left early" },
+  exportExcel: { uz: "Excel’ga yuklash", ru: "Экспорт в Excel", en: "Export to Excel" },
+  print: { uz: "PDF (chop etish)", ru: "PDF (печать)", en: "PDF (print)" },
+} as const;
+export type Key = keyof typeof dict;
+
+const Ctx = createContext<{ lang: Lang; setLang: (l: Lang) => void; t: (k: Key) => string }>({
+  lang: "uz", setLang: () => {}, t: (k) => dict[k].uz,
+});
+
+export function I18nProvider({ children }: { children: ReactNode }) {
+  const [lang, setLangState] = useState<Lang>("uz");
+  useEffect(() => {
+    const s = localStorage.getItem("lang");
+    if (s === "uz" || s === "ru" || s === "en") setLangState(s);
+    if (localStorage.getItem("theme") === "dark") document.documentElement.classList.add("dark");
+  }, []);
+  const setLang = (l: Lang) => { localStorage.setItem("lang", l); setLangState(l); };
+  return <Ctx.Provider value={{ lang, setLang, t: (k) => dict[k][lang] }}>{children}</Ctx.Provider>;
+}
+export const useI18n = () => useContext(Ctx);
+
+export function toggleTheme() {
+  const dark = document.documentElement.classList.toggle("dark");
+  localStorage.setItem("theme", dark ? "dark" : "light");
+}

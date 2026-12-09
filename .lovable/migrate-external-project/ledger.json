@@ -1,0 +1,100 @@
+[
+  {
+    "capability": "code",
+    "source": "Attendix-source.zip",
+    "outcome": "migrate",
+    "status": "pending",
+    "next_action": "inspect source and implement"
+  },
+  {
+    "capability": "schema",
+    "source": "Attendix-source.zip",
+    "outcome": "migrate",
+    "status": "pending",
+    "next_action": "inspect source and implement"
+  },
+  {
+    "capability": "records",
+    "source": "Attendix-source.zip",
+    "outcome": "not imported by user decision",
+    "status": "accepted omission",
+    "next_action": "inspect source and implement"
+  },
+  {
+    "capability": "auth identities",
+    "source": "Attendix-source.zip",
+    "outcome": "not imported by user decision",
+    "status": "accepted omission",
+    "next_action": "inspect source and implement"
+  },
+  {
+    "capability": "authorization",
+    "source": "Attendix-source.zip",
+    "outcome": "migrate",
+    "status": "pending",
+    "next_action": "inspect source and implement"
+  },
+  {
+    "capability": "uploaded file bytes",
+    "source": "Attendix-source.zip",
+    "outcome": "migrate",
+    "status": "pending",
+    "next_action": "inspect source and implement"
+  },
+  {
+    "capability": "external providers",
+    "source": "Attendix-source.zip",
+    "outcome": "migrate",
+    "status": "pending",
+    "next_action": "inspect source and implement"
+  },
+  {
+    "capability": "public endpoints",
+    "source": "Attendix-source.zip",
+    "outcome": "migrate",
+    "status": "pending",
+    "next_action": "inspect source and implement"
+  },
+  {
+    "capability": "callbacks",
+    "source": "Attendix-source.zip",
+    "outcome": "migrate",
+    "status": "pending",
+    "next_action": "inspect source and implement"
+  },
+  {
+    "capability": "webhooks",
+    "source": "Attendix-source.zip",
+    "outcome": "migrate",
+    "status": "pending",
+    "next_action": "inspect source and implement"
+  },
+  {
+    "capability": "schedules",
+    "source": "Attendix-source.zip",
+    "outcome": "migrate",
+    "status": "pending",
+    "next_action": "inspect source and implement"
+  },
+  {
+    "capability": "secrets",
+    "source": "Attendix-source.zip",
+    "outcome": "migrate",
+    "status": "pending",
+    "next_action": "inspect source and implement"
+  },
+  {
+    "capability": "cutover",
+    "source": "Attendix-source.zip",
+    "outcome": "migrate",
+    "status": "pending",
+    "next_action": "inspect source and implement"
+  },
+  {
+    "capability": "verification",
+    "source": "Attendix-source.zip",
+    "outcome": "migrate",
+    "status": "pending",
+    "next_action": "inspect source and implement"
+  }
+]

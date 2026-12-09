@@ -154,3 +154,36 @@
     color: var(--color-foreground);
   }
 }
+
+/* Attendix brand */
+:root {
+  --primary: oklch(0.45 0.2 275);
+  --primary-foreground: oklch(0.99 0 0);
+  --accent: oklch(0.93 0.12 125);
+  --accent-foreground: oklch(0.25 0.05 130);
+  --ring: oklch(0.45 0.2 275);
+  --radius: 0.75rem;
+}
+.dark {
+  --background: oklch(0.17 0.03 270);
+  --foreground: oklch(0.97 0.01 270);
+  --card: oklch(0.21 0.035 270);
+  --card-foreground: oklch(0.97 0.01 270);
+  --popover: oklch(0.21 0.035 270);
+  --popover-foreground: oklch(0.97 0.01 270);
+  --primary: oklch(0.72 0.16 275);
+  --primary-foreground: oklch(0.15 0.03 270);
+  --muted: oklch(0.26 0.03 270);
+  --muted-foreground: oklch(0.72 0.03 270);
+  --accent: oklch(0.85 0.17 125);
+  --accent-foreground: oklch(0.2 0.05 130);
+  --border: oklch(0.3 0.03 270);
+  --input: oklch(0.3 0.03 270);
+  --secondary: oklch(0.26 0.03 270);
+  --secondary-foreground: oklch(0.97 0.01 270);
+}
+
+@theme inline { --font-sans: 'Manrope', sans-serif; --color-status-present: var(--status-present); --color-status-late: var(--status-late); --color-status-excused: var(--status-excused); --color-status-early: var(--status-early); --color-google-bg: var(--google-bg); --color-google-text: var(--google-text); --color-google-border: var(--google-border); }
+:root { --radius: .5rem; --primary: oklch(.46 .14 168); --ring: var(--primary); --accent: oklch(.95 .05 170); --accent-foreground: oklch(.3 .07 170); --background: oklch(.985 .002 160); --foreground: oklch(.25 .015 160); --status-present: oklch(.5 .15 160); --status-late: oklch(.85 .15 85); --status-excused: oklch(.55 .13 230); --status-early: oklch(.55 .1 330); --google-bg: oklch(1 0 0); --google-text: oklch(.24 0 0); --google-border: oklch(.56 .005 130); }
+.dark { --primary: oklch(.74 .15 165); --primary-foreground: oklch(.18 .015 160); --background: oklch(.17 .008 160); --foreground: oklch(.96 .005 160); --card: oklch(.21 .01 160); --card-foreground: var(--foreground); --popover: var(--card); --popover-foreground: var(--foreground); --muted: oklch(.26 .008 160); --muted-foreground: oklch(.72 .01 160); --border: oklch(.32 .008 160); --input: var(--border); --accent: oklch(.29 .035 165); --accent-foreground: oklch(.91 .04 165); --google-bg: oklch(.19 .002 280); --google-text: oklch(.92 .002 280); --google-border: oklch(.65 .006 140); }
+body {font-family:var(--font-sans);letter-spacing:0;} table {min-width:480px;} section:has(>table) {overflow-x:auto;} button {cursor:pointer;} @media print {header,button,[role=tablist]{display:none;} body{background:var(--card);}}

@@ -1,0 +1,27 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1796812205301,
+      "tag": "0000_attendix_complete_schema",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796812401858,
+      "tag": "0001_attendix_transaction_and_validation",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796812969055,
+      "tag": "0002_attendix_security_and_demo",
+      "breakpoints": true
+    }
+  ]
+}
