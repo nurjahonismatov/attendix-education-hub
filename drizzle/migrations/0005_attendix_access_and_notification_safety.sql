@@ -1,0 +1,16 @@
+revoke update on public.members from authenticated;
+grant update(full_name,phone,approved) on public.members to authenticated;
+revoke insert,update on public.students from authenticated;
+grant insert(institution_id,group_id,full_name,parent_phone) on public.students to authenticated;
+grant update(full_name,parent_phone,group_id) on public.students to authenticated;
+grant insert,update,delete on public.subscriptions to authenticated;
+create or replace function public.institution_enabled(_inst uuid) returns boolean language sql stable security definer set search_path=public as $$ select exists(select 1 from subscriptions where institution_id=_inst and status in ('trial','active') and (expires_at is null or expires_at>now())) $$;
+revoke all on function public.institution_enabled(uuid) from public,anon;
+grant execute on function public.institution_enabled(uuid) to authenticated,service_role;
+create or replace function public.my_role(_inst uuid) returns public.member_role language sql stable security definer set search_path=public as $$ select role from members where institution_id=_inst and user_id=auth.uid() and approved and institution_enabled(_inst) $$;
+create or replace function public.can_teach(_inst uuid,_group uuid) returns boolean language sql stable security definer set search_path=public as $$ select is_super_admin() or (institution_enabled(_inst) and (is_director(_inst) or exists(select 1 from groups g join members m on m.id=g.teacher_member_id where g.id=_group and g.institution_id=_inst and m.institution_id=_inst and m.user_id=auth.uid() and m.role='teacher' and m.approved))) $$;
+create or replace function public.revoke_parent_link(_student uuid,_parent uuid) returns void language plpgsql security definer set search_path=public as $$ declare i uuid; begin select institution_id into i from students where id=_student; if i is null or not is_director(i) then raise exception 'Forbidden'; end if; delete from parent_links where student_id=_student and parent_user_id=_parent; if not exists(select 1 from parent_links where student_id=_student) then update students set parent_phone_verified=false,parent_verified_at=null,parent_verified_by=null where id=_student; end if; insert into audit_logs(institution_id,action,details) values(i,'parent.revoked',jsonb_build_object('student',_student,'parent',_parent)); end $$;
+revoke all on function public.revoke_parent_link(uuid,uuid) from public,anon; grant execute on function public.revoke_parent_link(uuid,uuid) to authenticated;
+create index if not exists students_user_idx on public.students(user_id);
+create index if not exists parent_links_user_idx on public.parent_links(parent_user_id);
+create index if not exists sms_dispatch_idx on public.sms_logs(institution_id,status,created_at);

@@ -1,6 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
@@ -45,6 +45,7 @@ function AppPage() {
   const list = memberships.data ?? [];
   const current = list.find((m) => m.institution_id === active) ?? list[0];
 
+  const access = useQuery({queryKey:['institution-access',current?.institution_id],enabled:!!current?.approved,queryFn:async()=>{if(!current)return false;const r=await supabase.rpc('institution_enabled',{_inst:current.institution_id});if(r.error)throw r.error;return r.data;}});
   return (
     <div className="min-h-screen bg-background">
       <TopBar right={user && (
@@ -55,7 +56,7 @@ function AppPage() {
               <SelectContent>{list.map((m) => <SelectItem key={m.id} value={m.institution_id}>{m.institutions?.name} · {m.role}</SelectItem>)}</SelectContent>
             </Select>
           )}
-          <Button variant="ghost" size="sm" onClick={()=>setSettings(!settings)}>Profil</Button>
+          <Button variant="ghost" size="sm" onClick={()=>setSettings(!settings)}>{t("profile")}</Button>
           <Button variant="outline" size="sm" onClick={async () => { await qc.cancelQueries(); qc.clear(); await supabase.auth.signOut(); await nav({to:"/auth",replace:true}); }}>{t("signOut")}</Button>
         </div>
       )} />
@@ -63,6 +64,8 @@ function AppPage() {
         {settings ? <ProfileSettings/> : admin.data ? <AdminView/> : loading || memberships.isLoading ? <p className="text-muted-foreground">…</p>
           : !current ? <Onboarding />
           : !current.approved ? <p className="border-l-4 border-primary p-6">So‘rovingiz yuborildi. Direktor tasdig‘ini kuting.<Button className="ml-3" variant="outline" onClick={() => qc.invalidateQueries()}>Yangilash</Button></p>
+          : access.isPending ? <p>…</p>
+          : !access.data ? <p role="status" className="border-l-4 border-destructive p-6">Muassasa obunasi to‘xtatilgan yoki muddati tugagan. Administratorga murojaat qiling.</p>
           : current.role === "director" ? <DirectorView instId={current.institution_id} instName={current.institutions?.name ?? ""} joinCode={current.institutions?.join_code ?? ""} />
           : current.role === "teacher" ? <TeacherView instId={current.institution_id} />
           : <PortalView instId={current.institution_id} role={current.role} />}

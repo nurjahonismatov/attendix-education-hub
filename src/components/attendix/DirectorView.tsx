@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {SchoolReports} from './SchoolReports';
 import {StudentManager} from "./StudentManager";
 import {AttendanceHistory} from "./AttendanceHistory";
 import {RecordEditor,requireSave} from "./RecordEditor";
@@ -19,7 +20,6 @@ export function DirectorView({ instId, instName, joinCode }: { instId: string; i
   const { t } = useI18n();
   const qc = useQueryClient();
   const { groups, subjects, students } = useInstData(instId);
-  const [sName, setSName] = useState(""); const [sPhone, setSPhone] = useState(""); const [sGroup, setSGroup] = useState("");
   const [parentStudent,setParentStudent] = useState(""); const [parentUser,setParentUser] = useState("");
   const [gName, setGName] = useState(""); const [subName, setSubName] = useState("");
   const [pStudent, setPStudent] = useState(""); const [pMonth, setPMonth] = useState(""); const [pAmount, setPAmount] = useState("");
@@ -27,6 +27,8 @@ export function DirectorView({ instId, instName, joinCode }: { instId: string; i
   const members = useQuery({ queryKey: ["members", instId], queryFn: async () => { const r=await supabase.from("members").select("*").eq("institution_id", instId); if(r.error)throw r.error; return r.data; } });
   const sms = useQuery({ queryKey: ["sms", instId], queryFn: async () => { const r=await supabase.from("sms_logs").select("*").eq("institution_id", instId).order("created_at", { ascending: false }).limit(100); if(r.error)throw r.error; return r.data; } });
   const audit = useQuery({ queryKey: ["audit", instId], queryFn: async () => { const r=await supabase.from("audit_logs").select("*").eq("institution_id", instId).order("created_at", { ascending: false }).limit(100); if(r.error)throw r.error; return r.data; } });
+  const links = useQuery({queryKey:['parent-links',instId],queryFn:async()=>{const r=await supabase.from('parent_links').select('*,students!inner(full_name,institution_id)').eq('students.institution_id',instId).limit(1000);if(r.error)throw r.error;return r.data;}});
+  const subscription = useQuery({queryKey:['subscription',instId],queryFn:async()=>{const r=await supabase.from('subscriptions').select('*').eq('institution_id',instId).single();if(r.error)throw r.error;return r.data;}});
   const payments = useQuery({ queryKey: ["payments", instId], queryFn: async () => { const r=await supabase.from("payments").select("*").eq("institution_id", instId).order("created_at", { ascending: false }); if(r.error)throw r.error; return r.data; } });
 
   async function run(p: PromiseLike<{ error: { message: string } | null }>, ok: string): Promise<void> {
@@ -39,20 +41,22 @@ export function DirectorView({ instId, instName, joinCode }: { instId: string; i
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="truncate text-2xl font-bold">{instName}</h1>
+        <div className="flex items-center gap-2"><h1 className="truncate text-2xl font-bold">{instName}</h1><RecordEditor title="Muassasani tahrirlash" fields={[{key:"name",label:t("name"),value:instName,required:true}]} onSave={v=>requireSave(supabase.from("institutions").update({name:v["name"]??instName}).eq("id",instId),inv)}/></div>
         <div className="rounded-lg bg-accent px-3 py-2 text-sm text-accent-foreground">Qo‘shilish kodi: <b>{joinCode}</b></div>
       </div>
       <Tabs defaultValue="stats">
         <TabsList className="flex h-auto flex-wrap">
           {(["stats", "attendance", "students", "groups", "finance", "members", "sms", "audit"] as const).map((k) => <TabsTrigger key={k} value={k}>{t(k)}</TabsTrigger>)}
-          <TabsTrigger value="tools">Jadval va vazifalar</TabsTrigger>
+          <TabsTrigger value="tools">{t("tools")}</TabsTrigger><TabsTrigger value="reports">{t("reports")}</TabsTrigger><TabsTrigger value="subscription">{t("subscription")}</TabsTrigger>
         </TabsList>
         <TabsContent value="stats"><StatsPanel instId={instId} /></TabsContent>
         <TabsContent value="attendance" className="space-y-6"><AttendanceMarker instId={instId} /><AttendanceHistory instId={instId} editable/><QrAttendance instId={instId}/><GradeEntry instId={instId} /></TabsContent>
+        <TabsContent value="reports"><SchoolReports instId={instId}/></TabsContent><TabsContent value="subscription"><Card title={t("subscription")}><p>{subscription.data?.plan} · {subscription.data?.status} · {subscription.data?.expires_at?.slice(0,10)??"—"}</p></Card></TabsContent>
         <TabsContent value="tools"><SchoolTools instId={instId}/></TabsContent>
         <TabsContent value="students">
           <StudentManager instId={instId}/><Card title="Ota-ona tasdig‘i">
             <div className="mt-5 grid gap-2 sm:grid-cols-3"><Select value={parentStudent} onValueChange={setParentStudent}><SelectTrigger><SelectValue placeholder="Farzand"/></SelectTrigger><SelectContent>{students.map(s=><SelectItem key={s.id} value={s.id}>{s.full_name}</SelectItem>)}</SelectContent></Select><Select value={parentUser} onValueChange={setParentUser}><SelectTrigger><SelectValue placeholder="Ota-ona"/></SelectTrigger><SelectContent>{members.data?.filter(m=>m.role==='parent'&&m.approved).map(m=><SelectItem key={m.id} value={m.user_id}>{m.full_name}</SelectItem>)}</SelectContent></Select><Button disabled={!parentStudent||!parentUser} onClick={()=>run(supabase.rpc('director_link_parent',{_student:parentStudent,_parent:parentUser}),'Ota-ona tasdiqlandi')}>Telefonni tekshirdim — bog‘lash</Button></div>
+            <ul className="mt-4 divide-y">{links.data?.map(link=><li key={link.id} className="flex flex-wrap items-center justify-between gap-3 py-2"><span>{link.students.full_name} · {members.data?.find(m=>m.user_id===link.parent_user_id)?.full_name}</span><Button variant="outline" onClick={()=>run(supabase.rpc('revoke_parent_link',{_student:link.student_id,_parent:link.parent_user_id}),'Bog‘lanish bekor qilindi')}>Bog‘lanishni bekor qilish</Button></li>)}</ul>
           </Card>
         </TabsContent>
         <TabsContent value="groups" className="grid gap-6 md:grid-cols-2">
@@ -73,12 +77,12 @@ export function DirectorView({ instId, instName, joinCode }: { instId: string; i
               <Input type="number" placeholder="Summa" value={pAmount} onChange={(e) => setPAmount(e.target.value)} />
               <Button disabled={!pStudent || !pMonth} onClick={() => run(supabase.from("payments").insert({ institution_id: instId, student_id: pStudent, month: pMonth, amount: Number(pAmount) || 0 }), "OK")}>{t("add")}</Button>
             </div>
-            <table className="mt-4 w-full text-sm"><tbody>{(payments.data ?? []).map((p) => <tr key={p.id} className="border-t"><td className="py-2">{name(p.student_id)}</td><td>{p.month}</td><td>{Number(p.amount).toLocaleString()}</td><td><Button size="sm" variant={p.paid ? "default" : "outline"} onClick={() => run(supabase.from("payments").update({ paid: !p.paid }).eq("id", p.id), "OK")}>{p.paid ? "To‘langan" : "Qarzdor"}</Button><RecordEditor title={`${name(p.student_id)} to‘lov`} fields={[{key:'amount',label:'Summa',value:String(p.amount),type:'number',required:true},{key:'month',label:'Oy',value:p.month,type:'month',required:true}]} onSave={v=>requireSave(supabase.from('payments').update({amount:Number(v['amount']),month:v['month']??p.month}).eq('id',p.id),inv)}/><Button variant="ghost" size="sm" onClick={()=>run(supabase.from('payments').delete().eq('id',p.id),'O‘chirildi')}>✕</Button></td></tr>)}</tbody></table>
+            <table className="mt-4 w-full text-sm"><tbody>{(payments.data ?? []).map((p) => <tr key={p.id} className="border-t"><td className="py-2">{name(p.student_id)}</td><td>{p.month}</td><td>{Number(p.amount).toLocaleString()}</td><td><Button size="sm" variant={p.paid ? "default" : "outline"} onClick={() => run(supabase.from("payments").update({ paid: !p.paid }).eq("id", p.id), "OK")}>{p.paid ? t("paid") : t("unpaid")}</Button><RecordEditor title={`${name(p.student_id)} to‘lov`} fields={[{key:'amount',label:'Summa',value:String(p.amount),type:'number',required:true},{key:'month',label:'Oy',value:p.month,type:'month',required:true}]} onSave={v=>requireSave(supabase.from('payments').update({amount:Number(v['amount']),month:v['month']??p.month}).eq('id',p.id),inv)}/><Button variant="ghost" size="sm" onClick={()=>run(supabase.from('payments').delete().eq('id',p.id),'O‘chirildi')}>✕</Button></td></tr>)}</tbody></table>
           </Card>
         </TabsContent>
         <TabsContent value="members">
           <Card title={t("members")}>
-            <table className="w-full text-sm"><tbody>{(members.data ?? []).map((m) => <tr key={m.id} className="border-t"><td className="py-2">{m.full_name}</td><td>{m.role}</td><td>{!m.approved&&<Button size="sm" onClick={()=>run(supabase.from("members").update({approved:true}).eq("id",m.id),"Tasdiqlandi")}>Tasdiqlash</Button>}</td><td>{m.phone ?? ""}</td><td>{m.role !== "director" && <Button size="sm" variant="ghost" onClick={() => run(supabase.from("members").delete().eq("id", m.id), "O‘chirildi")}>✕</Button>}</td></tr>)}</tbody></table>
+            <table className="w-full text-sm"><tbody>{(members.data ?? []).map((m) => <tr key={m.id} className="border-t"><td className="py-2">{m.full_name}<RecordEditor title={`${m.full_name} — tahrirlash`} fields={[{key:'name',label:t('name'),value:m.full_name,required:true},{key:'phone',label:'Telefon',value:m.phone??'',type:'tel'}]} onSave={v=>requireSave(supabase.from('members').update({full_name:v['name']??m.full_name,phone:v['phone']||null}).eq('id',m.id),inv)}/></td><td>{m.role}</td><td>{!m.approved&&<Button size="sm" onClick={()=>run(supabase.from("members").update({approved:true}).eq("id",m.id),"Tasdiqlandi")}>{t("approve")}</Button>}</td><td>{m.phone ?? ""}</td><td>{m.role !== "director" && <Button size="sm" variant="ghost" onClick={() => run(supabase.from("members").delete().eq("id", m.id), "O‘chirildi")}>✕</Button>}</td></tr>)}</tbody></table>
           </Card>
         </TabsContent>
         <TabsContent value="sms">

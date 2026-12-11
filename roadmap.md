@@ -1,4 +1,6 @@
 # Attendix implementation
+- [ ] Audit all imported features against both supplied prompts and fix verified gaps.
+- [ ] Run signed-in end-to-end checks using isolated test records, including parent notifications.
 - [x] Inspect and import source; preserve target framework versions.
 - [ ] Apply schema and validate authorization.
 - [ ] Fix build and runtime errors.

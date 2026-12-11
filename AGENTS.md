@@ -35,3 +35,8 @@ use the editor.
 - Use authenticated server functions for SMS and AI; load privileged clients inside authorized handlers to prevent client exposure.
 - Queue absence notifications transactionally, claim before delivery, and never replay ambiguous provider outcomes to prevent duplicates.
 - Keep role workspaces in the managed authenticated route; shared record editors and history modules perform real mutations under RLS.
+
+- Calculate school calendar dates in Asia/Tashkent before deriving reporting periods, to avoid UTC-midnight boundary errors.
+- Restrict membership and student identity/verification writes with column grants; verified parent linking and revocation must use authorized database functions.
+- Treat all server-side provider failures after SMS submission as ambiguous unless rejection is explicit, to prevent duplicate parent notifications.
+- Enforce institution entitlements inside role helpers, so suspended/expired subscriptions cannot be bypassed through direct record requests.

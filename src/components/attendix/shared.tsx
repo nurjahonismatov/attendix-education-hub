@@ -3,13 +3,14 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useI18n } from "@/lib/i18n";
-import { STATUSES, attendancePercent, periodStart, downloadCsv, type AttStatus } from "@/lib/attendance";
+import { STATUSES, attendancePercent, periodStart, schoolDate, type AttStatus } from "@/lib/attendance";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { exportExcel, exportPdf } from "@/lib/reports";
 import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { useServerFn } from '@tanstack/react-start';
+import {RecordEditor,requireSave} from './RecordEditor';
 import { dispatchSms } from '@/lib/sms.functions';
 
 export const statusColor: Record<AttStatus, string> = {
@@ -40,7 +41,7 @@ export function AttendanceMarker({ instId }: { instId: string }) {
   const { groups, subjects, students } = useInstData(instId);
   const [groupId, setGroupId] = useState("");
   const [subjectId, setSubjectId] = useState("");
-  const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(() => schoolDate());
   const [marks, setMarks] = useState<Record<string, AttStatus>>({});
   const [saving, setSaving] = useState(false);
   const roster = students.filter((s) => s.group_id === groupId);
@@ -48,21 +49,22 @@ export function AttendanceMarker({ instId }: { instId: string }) {
   async function confirm(): Promise<void> {
     if (!groupId || !subjectId) return;
     setSaving(true);
+    try {
     const {error} = await supabase.rpc('confirm_attendance',{_inst:instId,_group:groupId,_subject:subjectId,_date:date,_marks:marks});
-    setSaving(false);
     if(error) { toast.error(error.message); return; }
     toast.success('Davomat saqlandi');
     setMarks({});
     void qc.invalidateQueries();
     try { const result=await dispatch({data:{institutionId:instId}}); if(result.demo)toast.info(`SMS DEMO: ${result.demo}`); if(result.failed)toast.error('SMS yuborilmadi — jurnalni tekshiring'); } catch { toast.error('Davomat saqlandi; SMS jurnaldagi navbatda qoldi'); }
+    } catch(error) { toast.error(error instanceof Error ? error.message : 'Davomat saqlanmadi'); } finally { setSaving(false); }
   }
 
   return (
     <Card title={`${t("attendance")} — yangi dars`}>
       <div className="grid gap-3 sm:grid-cols-3">
-        <Select value={groupId} onValueChange={setGroupId}><SelectTrigger><SelectValue placeholder={t("groups")} /></SelectTrigger><SelectContent>{groups.map((g) => <SelectItem key={g.id} value={g.id}>{g.name}</SelectItem>)}</SelectContent></Select>
+        <Select value={groupId} onValueChange={id=>{setGroupId(id);setMarks({});}}><SelectTrigger><SelectValue placeholder={t("groups")} /></SelectTrigger><SelectContent>{groups.map((g) => <SelectItem key={g.id} value={g.id}>{g.name}</SelectItem>)}</SelectContent></Select>
         <Select value={subjectId} onValueChange={setSubjectId}><SelectTrigger><SelectValue placeholder={t("subjects")} /></SelectTrigger><SelectContent>{subjects.map((g) => <SelectItem key={g.id} value={g.id}>{g.name}</SelectItem>)}</SelectContent></Select>
-        <Input aria-label="Davomat sanasi" type="date" max={new Date().toISOString().slice(0,10)} value={date} onChange={(e) => setDate(e.target.value)} />
+        <Input aria-label="Davomat sanasi" type="date" max={schoolDate()} value={date} onChange={(e) => setDate(e.target.value)} />
       </div>
       {groupId && (
         <div className="mt-4 divide-y rounded-lg border">
@@ -96,7 +98,7 @@ export function StatsPanel({ instId, studentIds }: { instId: string; studentIds?
   const att = useQuery({
     queryKey: ["att", instId, from, studentIds?.join(",")],
     queryFn: async () => {
-      let q = supabase.from("attendance").select("status, student_id, lessons!inner(lesson_date, subject_id, completed)").eq("institution_id", instId).gte("lessons.lesson_date", from).lte("lessons.lesson_date", new Date().toISOString().slice(0,10)).eq("lessons.completed",true);
+      let q = supabase.from("attendance").select("status, student_id, lessons!inner(lesson_date, subject_id, completed)").eq("institution_id", instId).gte("lessons.lesson_date", from).lte("lessons.lesson_date", schoolDate()).eq("lessons.completed",true);
       if (studentIds) q = q.in("student_id", studentIds);
       const result=await q;if(result.error)throw result.error;return result.data;
     },
@@ -113,7 +115,7 @@ export function StatsPanel({ instId, studentIds }: { instId: string; studentIds?
   return (
     <Card title={t("stats")} action={
       <div className="flex flex-wrap gap-2">
-        <Select value={period} onValueChange={(v) => setPeriod(v as Period)}><SelectTrigger className="w-32"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="day">Bugun</SelectItem><SelectItem value="week">Hafta</SelectItem><SelectItem value="month">Oy</SelectItem><SelectItem value="year">Yil</SelectItem></SelectContent></Select>
+        <Select value={period} onValueChange={(v) => setPeriod(v as Period)}><SelectTrigger className="w-32"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="day">{t("day")}</SelectItem><SelectItem value="week">{t("week")}</SelectItem><SelectItem value="month">{t("month")}</SelectItem><SelectItem value="year">{t("year")}</SelectItem></SelectContent></Select>
         <Button variant="outline" size="sm" onClick={() => exportExcel(`attendix-${period}`, [["Name", "%", ...STATUSES], ...perStudent.map((p) => [p.s.full_name, p.pct ?? "-", ...p.counts])])}>{t("exportExcel")}</Button>
         <Button variant="outline" size="sm" onClick={() => exportPdf(`attendix-${period}`, [["Name", "%", ...STATUSES], ...perStudent.map((p) => [p.s.full_name, p.pct ?? "-", ...p.counts])])}>{t("print")}</Button>
       </div>
@@ -144,6 +146,7 @@ export function GradeEntry({ instId }: { instId: string }) {
   const { t } = useI18n();
   const qc = useQueryClient();
   const { students, subjects } = useInstData(instId);
+  const grades = useQuery({queryKey:['grades',instId],queryFn:async()=>{const r=await supabase.from('grades').select('*,students(full_name),subjects(name)').eq('institution_id',instId).order('grade_date',{ascending:false}).limit(100);if(r.error)throw r.error;return r.data;}});
   const [sid, setSid] = useState(""); const [sub, setSub] = useState(""); const [val, setVal] = useState("5"); const [note, setNote] = useState("");
   async function save(): Promise<void> {
     const { error } = await supabase.from("grades").insert({ institution_id: instId, student_id: sid, subject_id: sub || null, value: Number(val), note: note || null });
@@ -159,6 +162,7 @@ export function GradeEntry({ instId }: { instId: string }) {
         <Input placeholder="Izoh / vazifa" value={note} onChange={(e) => setNote(e.target.value)} />
       </div>
       <Button className="mt-3" disabled={!sid} onClick={save}>{t("save")}</Button>
+      <ul className="mt-4 divide-y">{grades.data?.map(g=><li className="flex flex-wrap items-center gap-3 py-2" key={g.id}><span>{g.students?.full_name} · {g.subjects?.name} · {g.value} · {g.note}</span><RecordEditor title={`${g.students?.full_name} — baho`} fields={[{key:'value',label:t('grades'),value:String(g.value),type:'number',required:true},{key:'note',label:'Izoh',value:g.note??''}]} onSave={v=>requireSave(supabase.from('grades').update({value:Number(v['value']),note:v['note']||null}).eq('id',g.id),()=>qc.invalidateQueries())}/><Button variant="ghost" size="sm" onClick={async()=>{try{await requireSave(supabase.from('grades').delete().eq('id',g.id),()=>qc.invalidateQueries());}catch(e){toast.error(String(e));}}}>✕</Button></li>)}</ul>
     </Card>
   );
 }

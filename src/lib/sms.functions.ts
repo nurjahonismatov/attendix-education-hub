@@ -28,6 +28,9 @@ export const dispatchSms = createServerFn({ method: 'POST' })
     let sent = 0; let demo = 0; let failed = 0;
     for (const row of result.data) {
       if (!row.lessons) continue;
+      const attendance = await supabaseAdmin.from('attendance').select('status,lessons!inner(completed)').eq('lesson_id',row.lesson_id ?? '').eq('student_id',row.student_id ?? '').maybeSingle();
+      if (attendance.error) throw new Error(attendance.error.message);
+      if (attendance.data?.status !== 'absent' || !attendance.data.lessons.completed) continue;
       const allowed = await context.supabase.rpc('can_teach', { _inst: data.institutionId, _group: row.lessons.group_id });
       if (!allowed.data) continue;
       if (!row.students?.parent_phone_verified || !row.students.parent_verified_at || row.phone !== row.students.parent_phone) {
@@ -54,8 +57,9 @@ export const dispatchSms = createServerFn({ method: 'POST' })
         const body = new FormData(); body.set('mobile_phone', claimed.phone.replace(/\D/g, '')); body.set('message', claimed.message); body.set('from', sender);
         submitted = true;
         const response = await fetch('https://notify.eskiz.uz/api/message/sms/send', { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body });
-        if (!response.ok) { submitted = false; throw new Error(`Eskiz rejected message (${response.status})`); }
+        if (!response.ok) { submitted = response.status >= 500; throw new Error(`Eskiz rejected message (${response.status})`); }
         const receipt = sendResponse.parse(await response.json());
+        if (receipt.id === undefined && !['success','waiting','accepted'].includes(receipt.status ?? '')) throw new Error('Eskiz delivery outcome is ambiguous');
         if (receipt.status === 'error') { submitted = false; throw new Error(receipt.message ?? 'Eskiz rejected message'); }
         const update = await supabaseAdmin.from('sms_logs').update({ status: 'submitted', provider_id: receipt.id === undefined ? null : String(receipt.id), sent_at: new Date().toISOString(), error: null }).eq('id', claimed.id);
         if (update.error) throw new Error(update.error.message);

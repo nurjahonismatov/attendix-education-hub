@@ -12,11 +12,16 @@ export function attendancePercent(statuses: AttStatus[]): number | null {
   return Math.round((present / eligible.length) * 1000) / 10;
 }
 
+export function schoolDate(now = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Tashkent", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+}
+
 export function periodStart(period: "day" | "week" | "month" | "year", now = new Date()): string {
-  const d = new Date(now);
-  if (period === "week") d.setDate(d.getDate() - 6);
-  if (period === "month") d.setDate(1);
-  if (period === "year") { d.setMonth(0); d.setDate(1); }
+  const date = schoolDate(now);
+  const d = new Date(`${date}T12:00:00Z`);
+  if (period === "week") d.setUTCDate(d.getUTCDate() - 6);
+  if (period === "month") d.setUTCDate(1);
+  if (period === "year") { d.setUTCMonth(0); d.setUTCDate(1); }
   return d.toISOString().slice(0, 10);
 }
 

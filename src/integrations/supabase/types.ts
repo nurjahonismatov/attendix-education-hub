@@ -919,6 +919,7 @@ export type Database = {
         Returns: undefined
       }
       finish_qr_lesson: { Args: { _lesson: string }; Returns: undefined }
+      institution_enabled: { Args: { _inst: string }; Returns: boolean }
       is_director: { Args: { _inst: string }; Returns: boolean }
       is_super_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
       join_institution: {
@@ -936,6 +937,10 @@ export type Database = {
         Returns: Database["public"]["Enums"]["member_role"]
       }
       qr_check_in: { Args: { _token: string }; Returns: string }
+      revoke_parent_link: {
+        Args: { _parent: string; _student: string }
+        Returns: undefined
+      }
       school_summary: { Args: { _inst: string }; Returns: Json }
       update_attendance: {
         Args: {

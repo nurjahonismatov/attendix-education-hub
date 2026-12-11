@@ -36,6 +36,20 @@
       "when": 1796813369417,
       "tag": "0004_attendix_reference_validation_fix",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796979136423,
+      "tag": "0005_attendix_access_and_notification_safety",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796979277326,
+      "tag": "0006_attendix_sms_claim_validation",
+      "breakpoints": true
     }
   ]
 }

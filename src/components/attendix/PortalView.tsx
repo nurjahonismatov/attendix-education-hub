@@ -1,3 +1,4 @@
+import {SchoolReports} from './SchoolReports';
 import {PortalHomework} from "./PortalHomework";
 import {AttendanceHistory} from "./AttendanceHistory";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -26,7 +27,7 @@ export function PortalView({ instId, role }: { instId: string; role: string }) {
   }
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-bold">{role === "parent" ? "Ota-ona portali" : "O‘quvchi portali"}</h1>
+      <h1 className="text-2xl font-bold">{role === "parent" ? t("parentPanel") : t("studentPanel")}</h1>
       <Card title={role === "parent" ? "Farzandni bog‘lash" : "Profilni bog‘lash"}>
         <div className="grid gap-2 sm:grid-cols-3">
           <Input placeholder="O‘quvchi kodi" value={code} onChange={(e) => setCode(e.target.value)} />
@@ -37,10 +38,10 @@ export function PortalView({ instId, role }: { instId: string; role: string }) {
       {ids.length > 0 && <>
         <StatsPanel instId={instId} studentIds={ids} /><AttendanceHistory instId={instId}/><PortalHomework instId={instId} student={role==='student'}/>
         <div className="grid gap-6 md:grid-cols-2">
-          <Card title="Davomat tarixi"><ul className="space-y-1 text-sm">{(history.data ?? []).map((h) => <li key={h.id} className="flex items-center justify-between border-t py-2"><span>{h.lessons?.lesson_date} · {h.lessons?.subjects?.name ?? "—"}</span><span className={`rounded px-2 py-0.5 text-xs ${statusColor[h.status]}`}>{t(h.status)}</span></li>)}</ul></Card>
+          <Card title={t("attendanceHistory")}><ul className="space-y-1 text-sm">{(history.data ?? []).map((h) => <li key={h.id} className="flex items-center justify-between border-t py-2"><span>{h.lessons?.lesson_date} · {h.lessons?.subjects?.name ?? "—"}</span><span className={`rounded px-2 py-0.5 text-xs ${statusColor[h.status]}`}>{t(h.status)}</span></li>)}</ul></Card>
           <Card title={t("grades")}><ul className="space-y-1 text-sm">{(grades.data ?? []).map((g) => <li key={g.id} className="border-t py-2"><b>{g.value}</b> · {g.subjects?.name ?? "—"} · {g.grade_date} {g.note && `— ${g.note}`}</li>)}</ul></Card>
         </div>
-        <Card title={t("finance")}><ul className="text-sm">{(pays.data ?? []).map((p) => <li key={p.id} className="border-t py-2">{p.month} · {Number(p.amount).toLocaleString()} · {p.paid ? "To‘langan" : "Qarzdor"}</li>)}</ul></Card>
+        <SchoolReports instId={instId}/><Card title={t("finance")}><ul className="text-sm">{(pays.data ?? []).map((p) => <li key={p.id} className="border-t py-2">{p.month} · {Number(p.amount).toLocaleString()} · {p.paid ? t("paid") : t("unpaid")}</li>)}</ul></Card>
       </>}
     </div>
   );
